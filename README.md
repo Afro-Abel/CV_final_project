@@ -602,6 +602,23 @@ The directory structure is proposed and will be created during implementation. L
 
 ---
 
+## Current prototype: board reconstruction
+
+The reconstruction prototype runs with Python 3 and does not require the planned computer vision or machine learning dependencies. It currently uses mock predictions; photograph detection and classifier inference are not connected yet.
+
+```bash
+python3 main.py
+python3 -m unittest discover -s tests
+```
+
+The first command displays the starting position and its FEN piece-placement field. To try another position, provide a JSON array of exactly 64 integer class IDs in the label order above, from a8 across each rank through h1:
+
+```bash
+python3 main.py --predictions path/to/predictions.json
+```
+
+The output is a text board (`.` means empty) and the FEN piece-placement field. Board orientation must be established before predictions are supplied. A photograph cannot determine all the information needed for a complete FEN.
+
 ## 6. Installation and Running the Project
 
 The following commands describe the intended interface for the completed application. They will be finalized once the implementation is complete.
