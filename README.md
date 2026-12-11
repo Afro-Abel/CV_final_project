@@ -619,6 +619,18 @@ python3 main.py --predictions path/to/predictions.json
 
 The output is a text board (`.` means empty) and the FEN piece-placement field. Board orientation must be established before predictions are supplied. A photograph cannot determine all the information needed for a complete FEN.
 
+### Evaluate labeled boards
+
+Run the evaluation example with:
+
+```bash
+python3 evaluate.py examples/evaluation_boards.json
+```
+
+The example contains two synthetic board positions and deliberately introduces two errors; its results do not measure the real system. To evaluate your own results, supply a JSON array of records, each with a unique `id`, a `truth` array, and a `predictions` array. Each array must contain 64 class IDs in the label order above, from a8 to h1. Use independently labeled ground truth and keep evaluation boards separate from training data.
+
+The report gives square accuracy, exact full-board accuracy, and counts of true-to-predicted class errors. It evaluates only the boards supplied, so measure and report board detection failures separately. Coordinate with Ronald and Kevin on orientation, crop preprocessing, and the class mapping before using real predictions.
+
 ## 6. Installation and Running the Project
 
 The following commands describe the intended interface for the completed application. They will be finalized once the implementation is complete.
