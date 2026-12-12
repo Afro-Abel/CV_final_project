@@ -11,6 +11,53 @@
 - Ronald
 - Kevin
 
+## Current status and team handoff
+
+**Ronald's board preparation stage is ready for integration.** It accepts a
+photograph and produces a corrected board and 64 ordered square images.
+The classifier and reconstruction pipeline still need to be connected.
+The sections below describe the project plan. Use these working entry points
+for the current code.
+
+| Task | Start here |
+|---|---|
+| Prepare a photograph or select corners manually | [Setup and CLI](#prepare-a-board-photograph) |
+| Reproduce the labeled results | [Evaluation instructions](reports/detection.md#reproduction) |
+| Reconstruct from 64 class IDs | [Reconstruction prototype](#current-prototype-board-reconstruction) |
+
+**Kevin** can feed the ordered crops into the classifier. Each unpadded crop
+has shape (100, 100, 3) and dtype uint8, with RGB values from 0 to 255.
+Apply training-time resizing and normalization in the classifier. Return
+one class ID per crop using the shared mapping below.
+
+**Abel** can call the three functions below and retain the original corners
+and automatic detection status for the UI. If detection fails, offer manual
+selection before classifying. Confirm orientation with the user so a8 is
+top left and h1 is bottom right. Pass the predicted IDs to reconstruction
+in the same order. Alphabetically sorting PNG filenames changes that order.
+
+```python
+import cv2
+from src.board_detection import detect_board
+from src.perspective import rectify_board
+from src.grid_extraction import SQUARES, extract_squares
+
+photo = cv2.imread("photo.jpg")
+if photo is None:
+    raise FileNotFoundError("photo.jpg")
+rgb = cv2.cvtColor(photo, cv2.COLOR_BGR2RGB)
+corners = detect_board(rgb)
+if corners is None:
+    raise ValueError("Select the four playing corners manually")
+board = rectify_board(rgb, corners, rotation=0)  # clockwise degrees
+crops = extract_squares(board)
+assert len(crops) == len(SQUARES) == 64
+```
+
+The detector passed 30/30 fresh ChessReD2K frames at IoU ≥ 0.90. These
+frames share three games with the earlier test sample. The result measures
+board localization only. See the [report and limitations](reports/detection.md).
+
 ## 1. Project Overview
 
 The goal of this project is to develop a computer vision application that takes a photograph of a physical chessboard and automatically reconstructs its digital representation.
@@ -601,6 +648,70 @@ The directory structure is proposed and will be created during implementation. L
 **Milestone:** Complete system, evaluation results, report, and reproducible code submission.
 
 ---
+
+## Prepare a board photograph
+
+This standalone OpenCV stage runs independently of the classifier and main.py.
+From the repository root with Python 3.10 or newer, run
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements-board.txt
+python -m unittest discover -s tests
+python prepare_board.py photo.jpg --output outputs/example
+```
+
+Replace `photo.jpg` with a local file. To try a real example after setup, run
+
+```bash
+python download_chessred.py
+python prepare_board.py data/chessred2k/G000_IMG006.jpg --output outputs/demo
+```
+
+Check outline.jpg for the playing boundary and grid.png for alignment.
+The default assumes a8 is at the upper left. Use `--rotate 90`, `180` or
+`270` for clockwise correction before naming squares. Orientation is user-supplied.
+Each successful run replaces the previews, board.png (800×800), board.json
+(source corners, automatic flag, rotation and order), and 64 clean 100×100
+PNGs in squares/. Use separate output directories for different photos.
+
+Detection first searches for a board frame at two resolutions using edges
+and, for RGB input, low-saturation regions. It fits lines to the sides,
+rectifies the frame, and estimates the playing boundary from the seven
+interior grid lines in each direction. Alternating corner contrast ranks
+the candidates. If no frame passes, the fallback fits a homography to 7×7 internal intersections or tries large
+four-sided contours. If those fail, a Hough transform finds two families
+of grid lines. The detector fits nine projected positions per axis, allowing
+up to two missing lines per axis, then estimates a homography from the
+intersections using RANSAC. This fallback assumes roughly horizontal and
+vertical grid directions. All paths check for alternating contrast. Obscured
+intersections, shadows and steep angles can defeat detection. A failed run
+exits without updating the output. Count failures separately when evaluating.
+
+Retry with `--manual` on a desktop and click the playing area corners in
+screen order (top left, top right, bottom right, bottom left), excluding the
+frame. R resets and Escape cancels. Alternatively pass `--corners` followed
+by eight source pixel coordinates in the same x y order.
+
+The Python API uses RGB arrays. Call detect_board(image), check for None,
+then rectify_board(image, corners, rotation=0) and extract_squares(board).
+Tall pieces can extend across boundaries even after correction. Optional
+padding in extract_squares adds context and clips at the board edges.
+
+### Detection benchmark
+
+Run `python benchmark_detection.py data/chess_photos --output outputs/current`
+on a folder of lowercase .jpg files. Inspect review.jpg for alignment and
+results.jsonl for source coordinates and timings. Use a different output
+folder to preserve earlier runs.
+
+On 50 development photos from the [Roboflow Chess Pieces dataset](https://public.roboflow.ai/object-detection/chess-full),
+the original detector returned corners on 24/50 images (48%). Adding the
+Hough fallback recovered all 26 misses and preserved the previous 24 corner
+sets. The 50/50 figure measures returned detections. Outlines were visually
+reviewed without annotated corner ground truth. The photos share a board and
+camera angle. See the [labeled ChessReD2K evaluation](reports/detection.md). The local photos and generated results are ignored by Git.
 
 ## Current prototype: board reconstruction
 
