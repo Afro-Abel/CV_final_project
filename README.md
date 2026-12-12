@@ -9,7 +9,7 @@
 
 - Abel Adugna
 - Ronald
-- Kevin
+- Kevin Rusagara
 
 ## Current status and team handoff
 
