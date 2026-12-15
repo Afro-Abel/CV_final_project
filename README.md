@@ -713,6 +713,26 @@ sets. The 50/50 figure measures returned detections. Outlines were visually
 reviewed without annotated corner ground truth. The photos share a board and
 camera angle. See the [labeled ChessReD2K evaluation](reports/detection.md). The local photos and generated results are ignored by Git.
 
+## Integrated photograph prototype
+
+`recognize.py` connects board preparation to reconstruction. It needs OpenCV and NumPy (`pip install -r requirements-board.txt`). Choose the clockwise rotation that places a8 at the top left, and use a new output directory for each run. The program cannot infer orientation from the photograph.
+
+To test the pipeline before the classifier is ready, create a JSON file containing 64 mock class IDs in a8-to-h1 order, then run:
+
+```bash
+python recognize.py photo.jpg --rotate 0 --predictions predictions.json --output outputs/integration-demo
+```
+
+The predictions in this mode come from the JSON file, not the photograph. If automatic detection fails, retry with `--manual` to select corners, or use `--corners x1 y1 x2 y2 x3 y3 x4 y4` in clockwise screen order starting at the top left. Inspect `rectified.png` for alignment and orientation. `comparison.png` shows the photograph and the predicted board side by side; uppercase letters are white pieces and lowercase letters are black pieces. `result.json` records corners, detection mode, rotation, predictions, confidences when available, board and FEN piece placement. Existing output directories are not overwritten.
+
+Once Kevin's classifier code is integrated and its requirements installed, use a trained compatible checkpoint:
+
+```bash
+python recognize.py photo.jpg --rotate 0 --model models/chess_classifier.pth --output outputs/recognition
+```
+
+The classifier branch and trained weights are not included on main yet. The interface is prepared for its `load_model` and `predict_squares` functions; real recognition accuracy remains to be evaluated after integration.
+
 ## Current prototype: board reconstruction
 
 The reconstruction prototype runs with Python 3 and does not require the planned computer vision or machine learning dependencies. It currently uses mock predictions; photograph detection and classifier inference are not connected yet.
