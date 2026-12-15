@@ -15,7 +15,12 @@
 
 **Ronald's board preparation stage is ready for integration.** It accepts a
 photograph and produces a corrected board and 64 ordered square images.
-The classifier and reconstruction pipeline still need to be connected.
+`recognize.py` connects it to the classifier and reconstruction.
+
+**Kevin's square classifier is trained.** It labels 99.77% of held-out
+ChessReD2K test squares correctly when boards are rectified with labeled
+corners. See the [classifier report](reports/classifier.md).
+
 The sections below describe the project plan. Use these working entry points
 for the current code.
 
@@ -23,6 +28,7 @@ for the current code.
 |---|---|
 | Prepare a photograph or select corners manually | [Setup and CLI](#prepare-a-board-photograph) |
 | Reproduce the labeled results | [Evaluation instructions](reports/detection.md#reproduction) |
+| Classify squares with the trained model | [Square classifier](#square-classifier) |
 | Reconstruct from 64 class IDs | [Reconstruction prototype](#current-prototype-board-reconstruction) |
 
 **Kevin** can feed the ordered crops into the classifier. Each unpadded crop
@@ -713,6 +719,36 @@ sets. The 50/50 figure measures returned detections. Outlines were visually
 reviewed without annotated corner ground truth. The photos share a board and
 camera angle. See the [labeled ChessReD2K evaluation](reports/detection.md). The local photos and generated results are ignored by Git.
 
+## Square classifier
+
+The classifier labels each crop from `extract_squares` with a class ID from
+the table above and a confidence between 0 and 1. It needs PyTorch and
+torchvision (`pip install -r requirements-classifier.txt`) and runs on a CPU.
+
+```python
+from src.classifier import load_model, predict_square, predict_squares
+
+model = load_model("models/chess_classifier.pth")
+class_ids, confidences = predict_squares(model, crops)  # 64 crops, a8 to h1
+class_id, confidence = predict_square(model, crops[0])
+```
+
+Pass the crops unchanged: unpadded uint8 RGB arrays of shape (100, 100, 3).
+The model resizes them to 224 × 224 and normalizes them internally.
+
+`models/chess_classifier.pth` is a ResNet-18 pretrained on ImageNet and
+fine-tuned on 92,288 squares from the 14 training games of ChessReD2K. On
+the 3 held-out test games it labels 99.77% of squares correctly, and 89.9%
+of boards have all 64 squares correct. Those boards were rectified with
+labeled corners, so the numbers measure the classifier alone. The
+[classifier report](reports/classifier.md) gives per-class results, the
+confusion matrix, training settings and limitations.
+
+Training and evaluation run on Google Colab; see
+[Reproduction](reports/classifier.md#reproduction). The tests in
+`tests/test_classification.py` use an untrained model and are skipped when
+PyTorch is not installed.
+
 ## Integrated photograph prototype
 
 `recognize.py` connects board preparation to reconstruction. It needs OpenCV and NumPy (`pip install -r requirements-board.txt`). Choose the clockwise rotation that places a8 at the top left, and use a new output directory for each run. The program cannot infer orientation from the photograph.
@@ -725,13 +761,13 @@ python recognize.py photo.jpg --rotate 0 --predictions predictions.json --output
 
 The predictions in this mode come from the JSON file, not the photograph. If automatic detection fails, retry with `--manual` to select corners, or use `--corners x1 y1 x2 y2 x3 y3 x4 y4` in clockwise screen order starting at the top left. Inspect `rectified.png` for alignment and orientation. `comparison.png` shows the photograph and the predicted board side by side; uppercase letters are white pieces and lowercase letters are black pieces. `result.json` records corners, detection mode, rotation, predictions, confidences when available, board and FEN piece placement. Existing output directories are not overwritten.
 
-Once Kevin's classifier code is integrated and its requirements installed, use a trained compatible checkpoint:
+To classify the squares with the trained model, also install `requirements-classifier.txt` and run:
 
 ```bash
 python recognize.py photo.jpg --rotate 0 --model models/chess_classifier.pth --output outputs/recognition
 ```
 
-The classifier branch and trained weights are not included on main yet. The interface is prepared for its `load_model` and `predict_squares` functions; real recognition accuracy remains to be evaluated after integration.
+This mode loads the checkpoint with `load_model` and classifies the crops with `predict_squares`. Recognition accuracy on photographs with detected corners has not been evaluated yet.
 
 ## Current prototype: board reconstruction
 
