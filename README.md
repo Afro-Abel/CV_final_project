@@ -361,9 +361,9 @@ The evaluation will measure:
 
 Compare the performance of the classifier on manually rectified boards against the complete automatic pipeline. This will help identify whether errors arise from board detection or piece classification.
 
-**Task 5: Visualization and Demonstration**
+**Task 5: Visualizing the recognition pipeline**
 
-Develop a demonstration that shows:
+Make the following outputs available for inspecting a recognition run.
 
 1. The original input photograph.
 2. The detected chessboard boundaries.
@@ -421,7 +421,7 @@ def recognize_chessboard(image_path, model_path):
 - FEN generation functionality.
 - Visualization of predictions.
 - Complete integration and evaluation scripts.
-- End-to-end demonstration.
+- End-to-end integration tests.
 - Final README and execution instructions.
 
 **Primary files:**
@@ -470,7 +470,7 @@ FEN Generation and Visualization
          (Abel)
             |
             v
-Final Evaluation and Demonstration
+Final Evaluation and Visualization
          (All)
 ```
 
@@ -643,13 +643,12 @@ The directory structure is proposed and will be created during implementation. L
 - Evaluate end-to-end reconstruction accuracy.
 - Compare results under different conditions.
 - Complete application testing.
-- Consolidate the final report and prepare the demonstration.
+- Consolidate the final report and verify the README instructions.
 
 **All team members:**
 - Review the final report.
-- Verify that all code runs successfully.
-- Prepare the final presentation or demonstration.
-- Submit the required deliverables.
+- Extract the code ZIP into a clean directory and follow the README to verify that the application runs.
+- Submit the report PDF and code ZIP.
 
 **Milestone:** Complete system, evaluation results, report, and reproducible code submission.
 
@@ -865,5 +864,14 @@ The project proposal sets targets of 95% successful board detection, 90% square-
 
 Agree on image format, crop size, square ordering, orientation, class mapping, and preprocessing before integration. Each member should document assumptions, test their module, and share example inputs and outputs. Use separate branches and review changes together.
 
-The final submission should include the source code, trained model weights, evaluation results, setup and run instructions, a demonstration, and the project report. All team members will review the report, test the application, and prepare the presentation.
+### Final submission checklist
+
+The CPSC 480/580 final project instructions require two files.
+
+- **Report (PDF)** — Submit the report to Canvas. Include the project title, all group members’ names, introduction, related work, methodology, data, implementation details, results, and discussion.
+- **Code (ZIP)** — Include the source code and a README with detailed setup and execution instructions for grading. The instructor states that code that produces errors will receive zero points.
+
+For this project, include `models/chess_classifier.pth` and the dependency files in the ZIP so the grader can run the trained classifier. Check the [photograph recognition instructions](#integrated-photograph-prototype) against the extracted files before submitting.
+
+The assignment does not list slides, an oral presentation, or a live or recorded demonstration as required deliverables.
 
