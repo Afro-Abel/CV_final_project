@@ -767,7 +767,7 @@ To classify the squares with the trained model, also install `requirements-class
 python recognize.py photo.jpg --rotate 0 --model models/chess_classifier.pth --output outputs/recognition
 ```
 
-This mode loads the checkpoint with `load_model` and classifies the crops with `predict_squares`. Recognition accuracy on photographs with detected corners has not been evaluated yet.
+This mode loads the checkpoint with `load_model` and classifies the crops with `predict_squares`. On the 306 ChessReD2K test photographs with automatic detection and annotation-derived rotation, the pipeline correctly reconstructed 269 complete positions (87.91%). See the [end-to-end evaluation](reports/end-to-end.md) for scoring, limitations and reproduction steps.
 
 ## Current prototype: board reconstruction
 
