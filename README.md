@@ -8,61 +8,67 @@
 ## Team Members
 
 - Abel Adugna
-- Ronald
+- Ronald Milgo
 - Kevin Rusagara
 
-## Current status and team handoff
+## Quick start
 
-**Ronald's board preparation stage is ready for integration.** It accepts a
-photograph and produces a corrected board and 64 ordered square images.
-`recognize.py` connects it to the classifier and reconstruction.
+The application takes a photo of a chessboard and prints the position as the
+piece-placement field of a FEN string. It was tested with Python 3.12 and
+3.13. From the repository root, run
 
-**Kevin's square classifier is trained.** It labels 99.77% of held-out
-ChessReD2K test squares correctly when boards are rectified with labeled
-corners. See the [classifier report](reports/classifier.md).
-
-The sections below describe the project plan. Use these working entry points
-for the current code.
-
-| Task | Start here |
-|---|---|
-| Prepare a photograph or select corners manually | [Setup and CLI](#prepare-a-board-photograph) |
-| Reproduce the labeled results | [Evaluation instructions](reports/detection.md#reproduction) |
-| Classify squares with the trained model | [Square classifier](#square-classifier) |
-| Reconstruct from 64 class IDs | [Reconstruction prototype](#current-prototype-board-reconstruction) |
-
-**Kevin** can feed the ordered crops into the classifier. Each unpadded crop
-has shape (100, 100, 3) and dtype uint8, with RGB values from 0 to 255.
-Apply training-time resizing and normalization in the classifier. Return
-one class ID per crop using the shared mapping below.
-
-**Abel** can call the three functions below and retain the original corners
-and automatic detection status for the UI. If detection fails, offer manual
-selection before classifying. Confirm orientation with the user so a8 is
-top left and h1 is bottom right. Pass the predicted IDs to reconstruction
-in the same order. Alphabetically sorting PNG filenames changes that order.
-
-```python
-import cv2
-from src.board_detection import detect_board
-from src.perspective import rectify_board
-from src.grid_extraction import SQUARES, extract_squares
-
-photo = cv2.imread("photo.jpg")
-if photo is None:
-    raise FileNotFoundError("photo.jpg")
-rgb = cv2.cvtColor(photo, cv2.COLOR_BGR2RGB)
-corners = detect_board(rgb)
-if corners is None:
-    raise ValueError("Select the four playing corners manually")
-board = rectify_board(rgb, corners, rotation=0)  # clockwise degrees
-crops = extract_squares(board)
-assert len(crops) == len(SQUARES) == 64
+```bash
+python3 -m venv .venv
+source .venv/bin/activate        # on Windows: .venv\Scripts\activate
+python -m pip install -r requirements.txt
+python -m unittest discover -s tests
+python recognize.py examples/sample_board.jpg --rotate 0 --model models/chess_classifier.pth --output outputs/sample
 ```
 
-The detector passed 30/30 fresh ChessReD2K frames at IoU ≥ 0.90. These
-frames share three games with the earlier test sample. The result measures
-board localization only. See the [report and limitations](reports/detection.md).
+On Linux without a GPU, first running
+`python -m pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu`
+avoids downloading the CUDA libraries. The model runs on a CPU.
+
+The last command should print
+
+```text
+8  r n b q k b n r
+7  p p p p p p p p
+6  . . . . . . . .
+5  . . . . . . . .
+4  . . . . . . . .
+3  . . . . . . . .
+2  P P P P P P P P
+1  R N B Q K B N R
+   a b c d e f g h
+
+FEN piece placement: rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR
+```
+
+and save `rectified.png`, `comparison.png` and `result.json` in
+`outputs/sample`. The program never overwrites an existing output directory,
+so give each run a new `--output`.
+
+`examples/sample_board.jpg` is test photo G000_IMG000 from ChessReD2K
+(Masouris and van Gemert, [4TU.ResearchData](https://data.4tu.nl/datasets/99b5c721-280b-450b-b058-b2900b69a90f),
+CC BY-NC-SA 4.0). It was taken from White's side, so a8 is already at the
+top left and the rotation is 0. For another photo, pick `--rotate 90`, `180`
+or `270` (clockwise) so that a8 ends up at the top left, and check
+`rectified.png`. If the board is not found, add `--manual` to click the
+corners or `--corners` to type them. See
+[Recognize a photograph](#recognize-a-photograph).
+
+### Results
+
+| Measured on the 306 ChessReD2K test photos | Result | Details |
+|---|---|---|
+| Board localization (IoU ≥ 0.90) | 97.06% of photos | [End-to-end report](reports/end-to-end.md), [detection report](reports/detection.md) |
+| Classifier alone, boards rectified with labeled corners | 99.77% of squares, 89.9% of boards | [Classifier report](reports/classifier.md) |
+| Full pipeline | 96.81% of squares, 87.91% of boards | [End-to-end report](reports/end-to-end.md) |
+
+The final report is [report/final_report.pdf](report/final_report.pdf).
+Sections 1 to 5 below are the plan written at the start of the project. The
+sections after them document the finished code.
 
 ## 1. Project Overview
 
@@ -505,65 +511,44 @@ To ensure each component works independently, we will use the following interfac
 
 ---
 
-## 4. Proposed Repository Structure
+## 4. Repository Structure
 
 ```text
-chessboard-recognition/
-|
+CV_final_project/
 |-- README.md
-|-- requirements.txt
-|-- main.py
+|-- requirements.txt              # everything needed to run the application
+|-- requirements-board.txt        # detection only (OpenCV, NumPy)
+|-- requirements-classifier.txt   # same packages as requirements.txt
+|-- recognize.py                  # photo to FEN (Abel)
+|-- prepare_board.py              # photo to rectified board and 64 crops (Ronald)
+|-- main.py                       # 64 class IDs to board and FEN (Abel)
+|-- evaluate.py                   # board-level evaluation of predictions (Abel)
+|-- evaluate_detection.py         # detection IoU on ChessReD2K (Ronald)
+|-- evaluate_pipeline.py          # end-to-end evaluation on the test split (Ronald)
+|-- benchmark_detection.py        # detection on a folder of photos (Ronald)
+|-- download_chessred.py          # fetches selected ChessReD2K photos (Ronald)
 |
 |-- src/
-|   |-- __init__.py
-|   |
-|   |-- board_detection.py       # Ronald
-|   |-- perspective.py           # Ronald
-|   |-- grid_extraction.py       # Ronald
-|   |
-|   |-- dataset.py               # Kevin
-|   |-- classifier.py            # Kevin
-|   |-- train.py                 # Kevin
-|   |-- model_evaluation.py      # Kevin
-|   |
-|   |-- reconstruction.py        # Abel
-|   |-- visualization.py         # Abel
-|   |-- evaluate.py              # Abel
+|   |-- board_detection.py        # Ronald
+|   |-- perspective.py            # Ronald
+|   |-- grid_extraction.py        # Ronald
+|   |-- dataset.py                # Kevin
+|   |-- classifier.py             # Kevin
+|   |-- train.py                  # Kevin
+|   |-- model_evaluation.py       # Kevin
+|   |-- reconstruction.py         # Abel
+|   |-- visualization.py          # Abel
+|   |-- evaluate.py               # Abel
 |
-|-- data/
-|   |-- raw/
-|   |-- processed/
-|   |-- test_images/
-|   |-- annotations/
-|
-|-- models/
-|   |-- chess_classifier.pth
-|
-|-- outputs/
-|   |-- detected_boards/
-|   |-- rectified_boards/
-|   |-- reconstructed_boards/
-|   |-- results/
-|
-|-- tests/
-|   |-- test_detection.py
-|   |-- test_classification.py
-|   |-- test_reconstruction.py
-|   |-- test_integration.py
-|
-|-- notebooks/
-|   |-- board_detection.ipynb
-|   |-- classifier_training.ipynb
-|   |-- evaluation.ipynb
-|
-|-- report/
-|   |-- final_report.pdf
-|
-|-- examples/
-    |-- sample_board.jpg
+|-- models/chess_classifier.pth   # trained classifier (45 MB)
+|-- notebooks/                    # Colab notebooks: data, board dataset, training
+|-- tests/                        # unit and integration tests
+|-- reports/                      # detection, classifier and end-to-end results
+|-- report/                       # final report (PDF and Markdown source)
+|-- examples/                     # sample photo and example evaluation input
 ```
 
-The directory structure is proposed and will be created during implementation. Large datasets and generated outputs should not be committed directly to Git unless necessary.
+Datasets and generated outputs (`data/`, `outputs/`) are not tracked by Git.
 
 ## 5. Development Timeline
 
@@ -722,7 +707,7 @@ camera angle. See the [labeled ChessReD2K evaluation](reports/detection.md). The
 
 The classifier labels each crop from `extract_squares` with a class ID from
 the table above and a confidence between 0 and 1. It needs PyTorch and
-torchvision (`pip install -r requirements-classifier.txt`) and runs on a CPU.
+torchvision (`pip install -r requirements.txt`) and runs on a CPU.
 
 ```python
 from src.classifier import load_model, predict_square, predict_squares
@@ -748,11 +733,11 @@ Training and evaluation run on Google Colab; see
 `tests/test_classification.py` use an untrained model and are skipped when
 PyTorch is not installed.
 
-## Integrated photograph prototype
+## Recognize a photograph
 
-`recognize.py` connects board preparation to reconstruction. It needs OpenCV and NumPy (`pip install -r requirements-board.txt`). Choose the clockwise rotation that places a8 at the top left, and use a new output directory for each run. The program cannot infer orientation from the photograph.
+`recognize.py` runs the whole pipeline: board detection, perspective correction, square classification and reconstruction. Choose the clockwise rotation that places a8 at the top left, and use a new output directory for each run. The program cannot infer orientation from the photograph.
 
-To test the pipeline before the classifier is ready, create a JSON file containing 64 mock class IDs in a8-to-h1 order, then run:
+To try the pipeline without PyTorch (only `requirements-board.txt` is needed), put 64 class IDs in a8-to-h1 order in a JSON file and run:
 
 ```bash
 python recognize.py photo.jpg --rotate 0 --predictions predictions.json --output outputs/integration-demo
@@ -760,7 +745,7 @@ python recognize.py photo.jpg --rotate 0 --predictions predictions.json --output
 
 The predictions in this mode come from the JSON file, not the photograph. If automatic detection fails, retry with `--manual` to select corners, or use `--corners x1 y1 x2 y2 x3 y3 x4 y4` in clockwise screen order starting at the top left. Inspect `rectified.png` for alignment and orientation. `comparison.png` shows the photograph and the predicted board side by side; uppercase letters are white pieces and lowercase letters are black pieces. `result.json` records corners, detection mode, rotation, predictions, confidences when available, board and FEN piece placement. Existing output directories are not overwritten.
 
-To classify the squares with the trained model, also install `requirements-classifier.txt` and run:
+To classify the squares with the trained model (`requirements.txt`), run:
 
 ```bash
 python recognize.py photo.jpg --rotate 0 --model models/chess_classifier.pth --output outputs/recognition
@@ -768,9 +753,9 @@ python recognize.py photo.jpg --rotate 0 --model models/chess_classifier.pth --o
 
 This mode loads the checkpoint with `load_model` and classifies the crops with `predict_squares`. On the 306 ChessReD2K test photographs with automatic detection and annotation-derived rotation, the pipeline correctly reconstructed 269 complete positions (87.91%). See the [end-to-end evaluation](reports/end-to-end.md) for scoring, limitations and reproduction steps.
 
-## Current prototype: board reconstruction
+## Reconstruction from class IDs
 
-The reconstruction prototype runs with Python 3 and does not require the planned computer vision or machine learning dependencies. It currently uses mock predictions; photograph detection and classifier inference are not connected yet.
+`main.py` builds a board and its FEN from 64 class IDs without a photograph. It needs only the Python standard library.
 
 ```bash
 python3 main.py
@@ -795,70 +780,47 @@ python3 evaluate.py examples/evaluation_boards.json
 
 The example contains two synthetic board positions and deliberately introduces two errors; its results do not measure the real system. To evaluate your own results, supply a JSON array of records, each with a unique `id`, a `truth` array, and a `predictions` array. Each array must contain 64 class IDs in the label order above, from a8 to h1. Use independently labeled ground truth and keep evaluation boards separate from training data.
 
-The report gives square accuracy, exact full-board accuracy, and counts of true-to-predicted class errors. It evaluates only the boards supplied, so measure and report board detection failures separately. Coordinate with Ronald and Kevin on orientation, crop preprocessing, and the class mapping before using real predictions.
+The report gives square accuracy, exact full-board accuracy, and counts of true-to-predicted class errors. It evaluates only the boards supplied, so measure and report board detection failures separately.
 
 ## 6. Installation and Running the Project
 
-The following commands describe the intended interface for the completed application. They will be finalized once the implementation is complete.
-
 ### Requirements
 
-- Python 3.10 or later
-- OpenCV
-- PyTorch
-- TorchVision
-- NumPy
-- Pillow
-- Matplotlib
-- scikit-learn
+- Python 3.10 or later (tested with 3.12 and 3.13)
+- NumPy, OpenCV (`opencv-python`), PyTorch, torchvision and Matplotlib, listed in `requirements.txt`
+- curl, only for downloading ChessReD2K photos for the evaluations
 
 ### Installation
-
-Clone the repository:
 
 ```bash
 git clone https://github.com/Afro-Abel/CV_final_project.git
 cd CV_final_project
-```
-
-Create and activate a virtual environment:
-
-```bash
-python -m venv .venv
+python3 -m venv .venv
 source .venv/bin/activate
+python -m pip install -r requirements.txt
 ```
 
-On Windows, activate the environment using:
+On Windows, activate the environment with `.venv\Scripts\activate`. When starting from the submitted ZIP file, extract it and run the commands from the extracted folder, skipping `git clone`.
 
-```powershell
-.venv\Scripts\activate
-```
-
-Install dependencies:
+### Running the application
 
 ```bash
-pip install -r requirements.txt
+python recognize.py examples/sample_board.jpg --rotate 0 --model models/chess_classifier.pth --output outputs/sample
 ```
 
-### Running the Application
+[Quick start](#quick-start) shows the expected output, and [Recognize a photograph](#recognize-a-photograph) lists the options. The other entry points are `prepare_board.py` (board preparation only), `main.py` (reconstruction from class IDs) and `evaluate.py` (board-level evaluation).
 
-Once implemented, the intended command is:
+### Reproducing the results
 
-```bash
-python main.py \
-    --image examples/sample_board.jpg \
-    --model models/chess_classifier.pth \
-    --output outputs/
-```
-
-
-The intended output includes detected board boundaries, a rectified board, a reconstructed board visualization, and a FEN piece-placement string. These commands and paths are proposed and will be updated as the application is implemented.
+- Board detection: [reports/detection.md](reports/detection.md#reproduction)
+- Classifier training and evaluation, with the notebooks in `notebooks/` on Google Colab: [reports/classifier.md](reports/classifier.md#reproduction)
+- Full pipeline, with `python evaluate_pipeline.py --download`: [reports/end-to-end.md](reports/end-to-end.md)
 
 ## 7. Evaluation and Success Criteria
 
 Evaluate on held-out board photographs and report both automatic detection success and classification accuracy. Keep related photographs and board positions in the same data split to avoid leakage. Measure square-level accuracy, complete-board accuracy (all 64 squares correct), and performance by viewing angle and lighting. Compare manually rectified boards with the automatic pipeline to isolate detection errors.
 
-The project proposal sets targets of 95% successful board detection, 90% square-level accuracy, and 50% full-board reconstruction accuracy on the test dataset. These are goals rather than measured results.
+The project proposal sets targets of 95% successful board detection, 90% square-level accuracy, and 50% full-board reconstruction accuracy on the test dataset. On the 306 ChessReD2K test photos the full pipeline reached 97.06% board localization, 96.81% square accuracy and 87.91% full-board accuracy ([end-to-end report](reports/end-to-end.md)).
 
 ## 8. Collaboration and Final Deliverables
 
@@ -871,7 +833,9 @@ The CPSC 480/580 final project instructions require two files.
 - **Report (PDF)** — Submit the report to Canvas. Include the project title, all group members’ names, introduction, related work, methodology, data, implementation details, results, and discussion.
 - **Code (ZIP)** — Include the source code and a README with detailed setup and execution instructions for grading. The instructor states that code that produces errors will receive zero points.
 
-For this project, include `models/chess_classifier.pth` and the dependency files in the ZIP so the grader can run the trained classifier. Check the [photograph recognition instructions](#integrated-photograph-prototype) against the extracted files before submitting.
+For this project, include `models/chess_classifier.pth` and the dependency files in the ZIP so the grader can run the trained classifier. Check the [Quick start](#quick-start) commands against the extracted files before submitting.
+
+The report is `report/final_report.pdf`. To build the code ZIP from the repository, run `git archive --format=zip -o CV_final_project.zip HEAD`. It contains every tracked file, including the model and the sample photo, and leaves out `data/`, `outputs/` and `.git`.
 
 The assignment does not list slides, an oral presentation, or a live or recorded demonstration as required deliverables.
 

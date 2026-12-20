@@ -101,7 +101,7 @@ def main():
             try:
                 from src.classifier import load_model, predict_squares
             except ImportError as error:
-                raise ValueError("Classifier code or dependencies are missing. Integrate Kevin's classifier branch and install its requirements.") from error
+                raise ValueError("Classifier code or dependencies are missing. Install requirements.txt to use the trained model.") from error
             model = load_model(args.model)
             predictor = lambda crops: predict_squares(model, crops)
             source_name = "classifier checkpoint"
